@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helicopter Flight Hours Tracker</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 10px; background-color: #f4f4f4; }
+        h1 { text-align: center; color: #333; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; background: white; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #4CAF50; color: white; }
+        button { background-color: #4CAF50; color: white; border: none; padding: 6px 12px; cursor: pointer; margin: 4px 2px; border-radius: 4px; }
+        button:hover { background-color: #45a049; }
+        .delete-btn { background-color: #f44336; }
+        .delete-btn:hover { background-color: #da190b; }
+        .edit-btn { background-color: #2196F3; }
+        .edit-btn:hover { background-color: #0b7dda; }
+        .export-btn { background-color: #ff9800; }
+        .export-btn:hover { background-color: #e68900; }
+        .import-btn { background-color: #9c27b0; }
+        .import-btn:hover { background-color: #7b1fa2; }
+        form { background: white; padding: 15px; margin-bottom: 20px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        input { width: 100%; padding: 8px; margin: 5px 0; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        .hidden { display: none; }
+        .actions { text-align: center; margin: 15px 0; }
+        .file-input { display: none; }
+        .file-label { 
+            display: inline-block; 
+            background-color: #9c27b0; 
+            color: white; 
+            padding: 6px 12px; 
+            border-radius: 4px; 
+            cursor: pointer;
+            margin: 4px 2px;
+        }
+        .file-label:hover { background-color: #7b1fa2; }
+        @media (max-width: 430px) {
+            table { font-size: 14px; }
+            th, td { padding: 5px; }
+            button, .file-label { padding: 5px 8px; font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Helicopter Simulation Flight Hours Tracker</h1>
+    
+    <!-- Add New Pilot Form -->
+    <form id="addForm">
+        <h2>Add New Pilot</h2>
+        <input type="text" id="pilotName" placeholder="Pilot Name" required>
+        <input type="number" id="pilotHours" placeholder="Flight Hours" min="0" step="0.1" required>
+        <button type="submit">Add Pilot</button>
+    </form>
+    
+    <!-- Pilots Table -->
+    <table id="pilotsTable">
+        <thead>
+            <tr>
+                <th>Pilot Name</th>
+                <th>Total Hours</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="pilotsBody"></tbody>
+    </table>
+
+    <!-- Import & Export Buttons -->
+    <div class="actions">
+        <label for="importFile" class="file-label">Choose JSON File to Import</label>
+        <input type="file" id="importFile" class="file-input" accept=".json">
+        <button class="export-btn" id="exportBtn">Download Data as JSON</button>
+    </div>
+    
+    <!-- Edit Form -->
+    <form id="editForm" class="hidden">
+        <h2>Edit Pilot Hours</h2>
+        <input type="hidden" id="editId">
+        <input type="text" id="editName" placeholder="Pilot Name" required>
+        <input type="number" id="editHours" placeholder="Flight Hours" min="0" step="0.1" required>
+        <button type="submit">Update</button>
+        <button type="button" id="cancelEdit">Cancel</button>
+    </form>
+
+    <script>
+        const initialData = [
+            { id: 1, name: 'Alice Johnson', hours: 15.5 },
+            { id: 2, name: 'Bob Smith', hours: 8.2 },
+            { id: 3, name: 'Carol Lee', hours: 22.0 }
+        ];
+
+        function loadData() {
+            const stored = localStorage.getItem('pilots');
+            return stored ? JSON.parse(stored) : initialData;
+        }
+
+        function saveData(data) {
+            localStorage.setItem('pilots', JSON.stringify(data));
+        }
+
+        function generateId() {
+            return Date.now();
+        }
+
+        // Always sort ascending by hours
+        function renderTable() {
+            const data = loadData();
+            const sorted = [...data].sort((a, b) => a.hours - b.hours);
+            const tbody = document.getElementById('pilotsBody');
+            tbody.innerHTML = '';
+            sorted.forEach(pilot => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${pilot.name}</td>
+                    <td>${pilot.hours}</td>
+                    <td>
+                        <button class="edit-btn" onclick="editPilot(${pilot.id})">Edit</button>
+                        <button class="delete-btn" onclick="deletePilot(${pilot.id})">Delete</button>
+                    </td>
+                `;
+            });
+        }
+
+        // Add pilot
+        document.getElementById('addForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const data = loadData();
+            const newPilot = {
+                id: generateId(),
+                name: document.getElementById('pilotName').value.trim(),
+                hours: parseFloat(document.getElementById('pilotHours').value)
+            };
+            data.push(newPilot);
+            saveData(data);
+            renderTable();
+            this.reset();
+        });
+
+        // Edit
+        function editPilot(id) {
+            const data = loadData();
+            const pilot = data.find(p => p.id === id);
+            if (pilot) {
+                document.getElementById('editId').value = pilot.id;
+                document.getElementById('editName').value = pilot.name;
+                document.getElementById('editHours').value = pilot.hours;
+                document.getElementById('editForm').classList.remove('hidden');
+                document.getElementById('addForm').classList.add('hidden');
+            }
+        }
+
+        // Update
+        document.getElementById('editForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('editId').value);
+            const data = loadData();
+            const index = data.findIndex(p => p.id === id);
+            if (index !== -1) {
+                data[index] = {
+                    id,
+                    name: document.getElementById('editName').value.trim(),
+                    hours: parseFloat(document.getElementById('editHours').value)
+                };
+                saveData(data);
+                renderTable();
+                this.reset();
+                this.classList.add('hidden');
+                document.getElementById('addForm').classList.remove('hidden');
+            }
+        });
+
+        // Cancel
+        document.getElementById('cancelEdit').addEventListener('click', function() {
+            document.getElementById('editForm').classList.add('hidden');
+            document.getElementById('addForm').classList.remove('hidden');
+            document.getElementById('editForm').reset();
+        });
+
+        // Delete
+        function deletePilot(id) {
+            if (confirm('Delete this pilot?')) {
+                const data = loadData().filter(p => p.id !== id);
+                saveData(data);
+                renderTable();
+            }
+        }
+
+        // Export
+        document.getElementById('exportBtn').addEventListener('click', function() {
+            const data = loadData();
+            const jsonStr = JSON.stringify(data, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'pilots.json';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 100);
+        });
+
+        // === IMPORT FROM JSON ===
+        document.getElementById('importFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const imported = JSON.parse(event.target.result);
+                    if (!Array.isArray(imported)) throw new Error("Invalid format");
+
+                    let data = loadData();
+
+                    imported.forEach(imp => {
+                        // Clean name
+                        const name = (imp.name || '').toString().trim();
+                        if (!name) return;
+
+                        // Try to find existing by name
+                        const existingIndex = data.findIndex(p => p.name.trim().toLowerCase() === name.toLowerCase());
+
+                        const hours = parseFloat(imp.hours);
+                        if (isNaN(hours) || hours < 0) return;
+
+                        if (existingIndex !== -1) {
+                            // Update existing
+                            data[existingIndex].hours = hours;
+                        } else {
+                            // Add new
+                            data.push({
+                                id: generateId(),
+                                name: name,
+                                hours: hours
+                            });
+                        }
+                    });
+
+                    saveData(data);
+                    renderTable();
+                    alert(`Imported ${imported.length} pilot(s).`);
+                } catch (err) {
+                    alert("Invalid JSON file: " + err.message);
+                }
+            };
+            reader.readAsText(file);
+            // Reset input
+            e.target.value = '';
+        });
+
+        // Initial render
+        renderTable();
+    </script>
+</body>
+</html>
